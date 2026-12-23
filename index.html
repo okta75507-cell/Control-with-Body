@@ -18,6 +18,7 @@ button{font:800 20px system-ui;padding:14px 28px;border:0;border-bottom:5px soli
 </style></head><body>
 <canvas id="g"></canvas><canvas id="h"></canvas><canvas id="cam" width="320" height="240"></canvas>
 <div id="menu"><h1>GERAK!</h1><p id="msg">Berdiri 1,5–2 meter dari kamera, badan atas kelihatan.</p>
+<button id="gfx" onclick="setQ((Q+1)%3)"></button>
 <button onclick="openLobby()">Main 2 pemain pakai HP</button>
 <button onclick="start('tenis',false,true)">Tenis 2 pemain</button>
 <button onclick="start('tinju',false,true)">Tinju 2 pemain</button>
@@ -30,14 +31,15 @@ button{font:800 20px system-ui;padding:14px 28px;border:0;border-bottom:5px soli
 <div id="pad"><h3 id="pt">Menyambung…</h3><div class="row"><button data-k="l">◀</button><button data-k="r">▶</button></div><div class="row"><button data-k="g">TANGKIS</button><button data-k="h">PUKUL!</button></div><small>Bisa juga ayunkan HP buat memukul (pegang erat).</small></div>
 <button id="back" onclick="toMenu()">Menu</button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),c=$('g'),hud=$('h'),x=hud.getContext('2d'),R=new THREE.WebGLRenderer({canvas:c,antialias:true}),V=new THREE.PerspectiveCamera(50,1,.1,100),cam=$('cam'),cx=cam.getContext('2d'),video=document.createElement('video');
 video.muted=video.playsInline=true;
 let W,H,mode=null,useCam=false,pose=null,S,last=0,lastVid=-1,lastDet=0,prev=null;
 const inp={px:0,swing:0,punch:0,guard:false,lean:0,seen:false};
-function size(){R&&R.setScissorTest(false);W=hud.width=innerWidth;H=hud.height=innerHeight;R.setPixelRatio(useCam?Math.min(1,960/Math.max(W,H)):Math.min(devicePixelRatio,2));R.setSize(W,H,false);R.setViewport(0,0,W,H);V.aspect=W/H;V.fov=W<H?75:50;V.updateProjectionMatrix()}onresize=size;size();
+let Q=1;try{const v=localStorage.getItem('gfx');if(v!==null)Q=Math.max(0,Math.min(2,+v|0))}catch(e){}
+function size(){R&&R.setScissorTest(false);W=hud.width=innerWidth;H=hud.height=innerHeight;R.setPixelRatio(Math.min([.6,1,2][Q],devicePixelRatio,useCam&&Q<2?960/Math.max(W,H):2));R.setSize(W,H,false);R.setViewport(0,0,W,H);V.aspect=W/H;V.fov=W<H?75:50;V.updateProjectionMatrix()}onresize=size;size();
 
 async function initCam(){
  $('msg').textContent='Memuat kamera dan AI, tunggu sebentar…';
@@ -63,30 +65,41 @@ function pads(){
   const h=!!keys[hit]||btn(0)||btn(2),gd=!!keys[grd]||!!hp.g||btn(1)||btn(4)||btn(5);
   if(h&&!was[i][0]){p.swing=.35;p.punch=.2}was[i][0]=h;p.guard=gd})}
 const remote=[{},{}],conns=[null,null];let host=null;
+const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
 const who=()=>$('who').textContent=`P1: ${conns[0]?'tersambung':'menunggu'} · P2: ${conns[1]?'tersambung':'menunggu'}`;
 function play(m){$('lobby').style.display='none';start(m,false,true)}
 function openLobby(){
  if(location.protocol==='file:'){$('msg').textContent='Upload dulu index.html ini ke Netlify Drop atau GitHub Pages, lalu buka link-nya di laptop.';return}
  $('lobby').style.display='flex';if(host)return;
- const id='gerak-'+Math.random().toString(36).slice(2,8);
- host=new Peer(id);
- host.on('open',()=>{const url=location.href.split('#')[0]+'#join='+id,q=qrcode(0,'M');q.addData(url);q.make();$('qr').innerHTML=q.createImgTag(6);$('link').textContent=url;who()});
- host.on('error',()=>{$('who').textContent='Gagal tersambung. Cek internet lalu muat ulang.'});
- host.on('connection',cn=>{
-  const i=conns[0]?1:0;if(conns[i]){cn.on('open',()=>{cn.send('penuh');setTimeout(()=>cn.close(),500)});return}
-  conns[i]=cn;
-  cn.on('open',()=>{cn.send('P'+(i+1));who()});
-  cn.on('data',d=>{const p=i?p2:inp;if(d.k==='h'){if(d.v){p.swing=.35;p.punch=.2}}else remote[i][d.k]=d.v});
-  cn.on('close',()=>{conns[i]=null;remote[i]={};who()})});
+ const id=Math.random().toString(36).slice(2,8);
+ const connect=n=>{
+  $('who').textContent=`Menghubungi server ${n+1}…`;$('qr').innerHTML='';
+  const m=host=mqtt.connect(BROKERS[n],{connectTimeout:6000});let ok=false;
+  const fail=setTimeout(()=>{if(ok)return;m.end(true);if(BROKERS[n+1])connect(n+1);else{host=null;$('who').textContent='Server tidak bisa dihubungi. Cek internet, tekan Kembali lalu coba lagi.'}},7000);
+  m.on('connect',()=>{ok=true;clearTimeout(fail);m.subscribe(`gerak/${id}/up`,()=>{
+   const url=location.href.split('#')[0]+'#join='+n+'-'+id,q=qrcode(0,'M');q.addData(url);q.make();$('qr').innerHTML=q.createImgTag(6);$('link').textContent=url;who()})});
+  m.on('message',(t,raw)=>{let d;try{d=JSON.parse(raw)}catch(e){return}
+   let i=conns.findIndex(c=>c&&c.c===d.c);
+   if(d.t==='bye'){if(i>=0){conns[i]=null;remote[i]={};who()}return}
+   if(i<0){i=conns.findIndex(c=>!c);if(i<0){m.publish(`gerak/${id}/dn`,JSON.stringify({c:d.c,s:'penuh'}));return}conns[i]={c:d.c};who()}
+   conns[i].t=Date.now();
+   if(d.t==='k'){const p=i?p2:inp;if(d.k==='h'){if(d.v){p.swing=.35;p.punch=.2}}else remote[i][d.k]=d.v}
+   else m.publish(`gerak/${id}/dn`,JSON.stringify({c:d.c,s:'P'+(i+1)}))});
+ };
+ connect(0);
+ setInterval(()=>conns.forEach((c,i)=>{if(c&&Date.now()-c.t>8000){conns[i]=null;remote[i]={};who()}}),2000);
 }
-function joinPad(id){
+function joinPad(code){
  $('menu').style.display='none';$('pad').style.display='flex';
- const peer=new Peer(),say2=t=>$('pt').textContent=t;let cn,last=0,asked=false;
- const send=(k,v)=>cn&&cn.open&&cn.send({k,v});
- peer.on('open',()=>{cn=peer.connect(id);
-  cn.on('data',d=>say2(d==='penuh'?'Pemain sudah penuh':'Kamu '+d));
-  cn.on('close',()=>say2('Terputus, muat ulang halaman'))});
- peer.on('error',()=>say2('Gagal menyambung, scan ulang QR'));
+ const [n,id]=code.split('-'),me=Math.random().toString(36).slice(2,10),say2=t=>$('pt').textContent=t;
+ const m=mqtt.connect(BROKERS[+n]||BROKERS[0],{connectTimeout:8000,reconnectPeriod:2000});
+ let last=0,asked=false,heard=0;
+ const pub=o=>m.connected&&m.publish(`gerak/${id}/up`,JSON.stringify({c:me,...o}));
+ const send=(k,v)=>pub({t:'k',k,v});
+ m.on('connect',()=>m.subscribe(`gerak/${id}/dn`,()=>pub({t:'join'})));
+ m.on('message',(t,raw)=>{const d=JSON.parse(raw);if(d.c!==me)return;heard=Date.now();say2(d.s==='penuh'?'Pemain sudah penuh':'Kamu '+d.s+' ✔')});
+ setInterval(()=>{pub({t:'join'});if(Date.now()-heard>6000)say2(m.connected?'Menunggu layar… pastikan halaman laptop masih terbuka':'Menghubungi server…')},2000);
+ addEventListener('pagehide',()=>pub({t:'bye'}));
  const shake=e=>{const a=e.acceleration;if(a&&Math.hypot(a.x,a.y,a.z)>18&&Date.now()-last>450){last=Date.now();send('h',1)}};
  const motion=()=>{if(asked)return;asked=true;const M=window.DeviceMotionEvent;if(!M)return;
   if(M.requestPermission)M.requestPermission().then(r=>r==='granted'&&addEventListener('devicemotion',shake)).catch(()=>{});else addEventListener('devicemotion',shake)};
@@ -95,11 +108,13 @@ function joinPad(id){
   b.onpointerup=b.onpointercancel=()=>send(k,0);
   b.onclick=motion;b.oncontextmenu=e=>e.preventDefault()}
 }
+function setQ(n){Q=n;$('gfx').textContent='Grafik: '+['Rendah','Sedang','Tinggi'][Q];try{localStorage.setItem('gfx',Q)}catch(e){}}
+function applyQ(){R.shadowMap.enabled=Q===2||Q===1&&!useCam;for(const sc of [T,B])sc.traverse(o=>{if(o.material)o.material.needsUpdate=true});size()}
 async function start(m,withCam,two){
  try{if(withCam)await initCam()}catch(e){$('msg').textContent='Kamera/AI gagal dimuat. Cek izin kamera dan internet, atau main tanpa kamera.';return}
  duo=!!two;Object.assign(inp,{px:0,swing:0,punch:0,guard:false,lean:0});Object.assign(p2,{px:0,swing:0,punch:0,cd:0});deco.visible=!duo;
  mode=m;useCam=withCam;prev=null;reset();size();
- R.shadowMap.enabled=!withCam;for(const sc of [T,B])sc.traverse(o=>{if(o.material)o.material.needsUpdate=true});
+ applyQ();
  $('menu').style.display='none';$('back').style.display='block';cam.style.display=withCam?'block':'none';
 }
 function toMenu(){mode=null;$('menu').style.display='flex';$('back').style.display=cam.style.display='none';$('msg').textContent='Pilih permainan.';
@@ -311,6 +326,7 @@ function loop(t){
  }
  requestAnimationFrame(loop);
 }
+setQ(Q);
 requestAnimationFrame(loop);
 if(location.hash.startsWith('#join='))joinPad(location.hash.slice(6));
 </script></body></html>
