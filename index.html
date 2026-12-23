@@ -18,6 +18,7 @@ button{font:800 20px system-ui;padding:14px 28px;border:0;border-bottom:5px soli
 </style></head><body>
 <canvas id="g"></canvas><canvas id="h"></canvas><canvas id="cam" width="320" height="240"></canvas>
 <div id="menu"><h1>GERAK!</h1><p id="msg">Berdiri 1,5–2 meter dari kamera, badan atas kelihatan.</p>
+<div><input id="kode" inputmode="numeric" maxlength="6" placeholder="Kode 6 angka" style="font-size:20px;width:150px;padding:10px;border-radius:10px;border:0;text-align:center"> <button style="min-width:0" onclick="joinCode()">Gabung</button></div>
 <button id="gfx" onclick="setQ((Q+1)%3)"></button>
 <button onclick="openLobby()">Main 2 pemain pakai HP</button>
 <button onclick="start('tenis',false,true)">Tenis 2 pemain</button>
@@ -26,9 +27,9 @@ button{font:800 20px system-ui;padding:14px 28px;border:0;border-bottom:5px soli
 <button onclick="start('tinju',true)">Tinju pakai kamera</button>
 <button onclick="start('tenis',false)">Tenis tanpa kamera</button>
 <button onclick="start('tinju',false)">Tinju tanpa kamera</button></div>
-<div id="lobby"><h2>Scan pakai HP</h2><div id="qr"></div><small id="link"></small><p id="who">Menyiapkan…</p>
+<div id="lobby"><h2>Scan pakai HP</h2><div id="qr"></div><div id="code" style="font-size:44px;font-weight:900;letter-spacing:6px;color:#ffc229;user-select:all"></div><small id="link"></small><p id="who">Menyiapkan…</p>
 <button onclick="play('tenis')">Mulai Tenis</button><button onclick="play('tinju')">Mulai Tinju</button><button onclick="$('lobby').style.display='none'">Kembali</button></div>
-<div id="pad"><h3 id="pt">Menyambung…</h3><div class="row"><button data-k="l">◀</button><button data-k="r">▶</button></div><div class="row"><button data-k="g">TANGKIS</button><button data-k="h">PUKUL!</button></div><small>Bisa juga ayunkan HP buat memukul (pegang erat).</small></div>
+<div id="pad"><button id="out" style="flex:none;min-width:0;align-self:flex-end;font-size:16px;padding:8px 16px">✕ Keluar</button><h3 id="pt">Menyambung…</h3><div class="row"><button data-k="l">◀</button><button data-k="r">▶</button></div><div class="row"><button data-k="g">TANGKIS</button><button data-k="h">PUKUL!</button></div><small>Bisa juga ayunkan HP buat memukul (pegang erat).</small></div>
 <button id="back" onclick="toMenu()">Menu</button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
@@ -65,19 +66,22 @@ function pads(){
   const h=!!keys[hit]||btn(0)||btn(2),gd=!!keys[grd]||!!hp.g||btn(1)||btn(4)||btn(5);
   if(h&&!was[i][0]){p.swing=.35;p.punch=.2}was[i][0]=h;p.guard=gd})}
 const remote=[{},{}],conns=[null,null];let host=null;
-const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+const AUTH=n=>n===0?{username:'public',password:'public'}:{};
+const BROKERS=['wss://public.cloud.shiftr.io:443','wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
 const who=()=>$('who').textContent=`P1: ${conns[0]?'tersambung':'menunggu'} · P2: ${conns[1]?'tersambung':'menunggu'}`;
 function play(m){$('lobby').style.display='none';start(m,false,true)}
 function openLobby(){
- if(location.protocol==='file:'){$('msg').textContent='Upload dulu index.html ini ke Netlify Drop atau GitHub Pages, lalu buka link-nya di laptop.';return}
  $('lobby').style.display='flex';if(host)return;
- const id=Math.random().toString(36).slice(2,8);
+ const id=String(Math.floor(10000+Math.random()*90000));
  const connect=n=>{
-  $('who').textContent=`Menghubungi server ${n+1}…`;$('qr').innerHTML='';
-  const m=host=mqtt.connect(BROKERS[n],{connectTimeout:6000});let ok=false;
-  const fail=setTimeout(()=>{if(ok)return;m.end(true);if(BROKERS[n+1])connect(n+1);else{host=null;$('who').textContent='Server tidak bisa dihubungi. Cek internet, tekan Kembali lalu coba lagi.'}},7000);
+  $('who').textContent=`Menghubungi server ${n+1}…`;$('qr').innerHTML='';$('code').textContent='';
+  const m=host=mqtt.connect(BROKERS[n],{...AUTH(n),connectTimeout:6000});let ok=false;
+  const fail=setTimeout(()=>{if(ok)return;m.end(true);if(BROKERS[n+1])connect(n+1);else{host=null;$('who').textContent='Semua server gagal. Ganti ke data seluler/hotspot atau matikan VPN & pemblokir iklan, lalu tekan Kembali dan coba lagi.'}},7000);
   m.on('connect',()=>{ok=true;clearTimeout(fail);m.subscribe(`gerak/${id}/up`,()=>{
-   const url=location.href.split('#')[0]+'#join='+n+'-'+id,q=qrcode(0,'M');q.addData(url);q.make();$('qr').innerHTML=q.createImgTag(6);$('link').textContent=url;who()})});
+   const code=n+id;$('code').textContent=code;
+   if(location.protocol==='file:')$('link').textContent='Di HP: buka file game ini, ketik kode di menu, tekan Gabung.';
+   else{const url=location.href.split('#')[0]+'#join='+code,q=qrcode(0,'M');q.addData(url);q.make();$('qr').innerHTML=q.createImgTag(6);$('link').textContent=url}
+   who()})});
   m.on('message',(t,raw)=>{let d;try{d=JSON.parse(raw)}catch(e){return}
    let i=conns.findIndex(c=>c&&c.c===d.c);
    if(d.t==='bye'){if(i>=0){conns[i]=null;remote[i]={};who()}return}
@@ -89,10 +93,12 @@ function openLobby(){
  connect(0);
  setInterval(()=>conns.forEach((c,i)=>{if(c&&Date.now()-c.t>8000){conns[i]=null;remote[i]={};who()}}),2000);
 }
+function joinCode(){const v=$('kode').value.replace(/\D/g,'');if(v.length!==6){$('msg').textContent='Kode harus 6 angka.';return}
+ if(!window.mqtt){$('msg').textContent='Gagal memuat koneksi. Cek internet lalu muat ulang.';return}joinPad(v)}
 function joinPad(code){
  $('menu').style.display='none';$('pad').style.display='flex';
- const [n,id]=code.split('-'),me=Math.random().toString(36).slice(2,10),say2=t=>$('pt').textContent=t;
- const m=mqtt.connect(BROKERS[+n]||BROKERS[0],{connectTimeout:8000,reconnectPeriod:2000});
+ const n=code[0],id=code.slice(1),me=Math.random().toString(36).slice(2,10),say2=t=>$('pt').textContent=t;
+ const m=mqtt.connect(BROKERS[+n]||BROKERS[0],{...AUTH(+n),connectTimeout:8000,reconnectPeriod:2000});
  let last=0,asked=false,heard=0;
  const pub=o=>m.connected&&m.publish(`gerak/${id}/up`,JSON.stringify({c:me,...o}));
  const send=(k,v)=>pub({t:'k',k,v});
@@ -100,10 +106,11 @@ function joinPad(code){
  m.on('message',(t,raw)=>{const d=JSON.parse(raw);if(d.c!==me)return;heard=Date.now();say2(d.s==='penuh'?'Pemain sudah penuh':'Kamu '+d.s+' ✔')});
  setInterval(()=>{pub({t:'join'});if(Date.now()-heard>6000)say2(m.connected?'Menunggu layar… pastikan halaman laptop masih terbuka':'Menghubungi server…')},2000);
  addEventListener('pagehide',()=>pub({t:'bye'}));
+ $('out').onclick=()=>{pub({t:'bye'});setTimeout(()=>{m.end();history.replaceState(null,'',location.pathname+location.search);location.reload()},250)};
  const shake=e=>{const a=e.acceleration;if(a&&Math.hypot(a.x,a.y,a.z)>18&&Date.now()-last>450){last=Date.now();send('h',1)}};
  const motion=()=>{if(asked)return;asked=true;const M=window.DeviceMotionEvent;if(!M)return;
   if(M.requestPermission)M.requestPermission().then(r=>r==='granted'&&addEventListener('devicemotion',shake)).catch(()=>{});else addEventListener('devicemotion',shake)};
- for(const b of document.querySelectorAll('#pad button')){const k=b.dataset.k;
+ for(const b of document.querySelectorAll('#pad button[data-k]')){const k=b.dataset.k;
   b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);send(k,1);navigator.vibrate&&navigator.vibrate(20)};
   b.onpointerup=b.onpointercancel=()=>send(k,0);
   b.onclick=motion;b.oncontextmenu=e=>e.preventDefault()}
