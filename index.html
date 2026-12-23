@@ -7,47 +7,107 @@ body{margin:0;overflow:hidden;background:#2a1466;font-family:system-ui,sans-seri
 #h{position:fixed;inset:0;pointer-events:none}
 canvas#g{display:block;width:100vw;height:100vh;height:100dvh}
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(#ff8fa3,#6a35c9 55%,#2a1466);color:#fff;text-align:center;padding:16px}
+#menu button{padding:9px 28px}
 h1{font-size:clamp(40px,11vw,90px);margin:0;font-style:italic;text-shadow:0 6px 0 #2a1466}
 button{font:800 20px system-ui;padding:14px 28px;border:0;border-bottom:5px solid #b56b00;border-radius:14px;background:#ffc229;color:#2a1466;cursor:pointer;min-width:240px}
 #cam{position:fixed;left:10px;bottom:10px;width:min(30vw,260px);border:3px solid #ffc229;border-radius:10px;display:none}
 #back{position:fixed;right:10px;bottom:10px;min-width:0;font-size:15px;padding:8px 14px;display:none}
+#lobby,#pad{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#2a1466;color:#fff;text-align:center;padding:12px;user-select:none;-webkit-user-select:none;z-index:5;overflow:auto}
+#qr img{width:min(50vw,38vh);height:auto;border:8px solid #fff}
+#pad .row{display:flex;gap:10px;width:100%;flex:1}#pad button{flex:1;min-width:0;font-size:28px}
 </style></head><body>
 <canvas id="g"></canvas><canvas id="h"></canvas><canvas id="cam" width="320" height="240"></canvas>
 <div id="menu"><h1>GERAK!</h1><p id="msg">Berdiri 1,5–2 meter dari kamera, badan atas kelihatan.</p>
+<button onclick="openLobby()">Main 2 pemain pakai HP</button>
+<button onclick="start('tenis',false,true)">Tenis 2 pemain</button>
+<button onclick="start('tinju',false,true)">Tinju 2 pemain</button>
 <button onclick="start('tenis',true)">Tenis pakai kamera</button>
 <button onclick="start('tinju',true)">Tinju pakai kamera</button>
 <button onclick="start('tenis',false)">Tenis tanpa kamera</button>
 <button onclick="start('tinju',false)">Tinju tanpa kamera</button></div>
+<div id="lobby"><h2>Scan pakai HP</h2><div id="qr"></div><small id="link"></small><p id="who">Menyiapkan…</p>
+<button onclick="play('tenis')">Mulai Tenis</button><button onclick="play('tinju')">Mulai Tinju</button><button onclick="$('lobby').style.display='none'">Kembali</button></div>
+<div id="pad"><h3 id="pt">Menyambung…</h3><div class="row"><button data-k="l">◀</button><button data-k="r">▶</button></div><div class="row"><button data-k="g">TANGKIS</button><button data-k="h">PUKUL!</button></div><small>Bisa juga ayunkan HP buat memukul (pegang erat).</small></div>
 <button id="back" onclick="toMenu()">Menu</button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),c=$('g'),hud=$('h'),x=hud.getContext('2d'),R=new THREE.WebGLRenderer({canvas:c,antialias:true}),V=new THREE.PerspectiveCamera(50,1,.1,100),cam=$('cam'),cx=cam.getContext('2d'),video=document.createElement('video');
 video.muted=video.playsInline=true;
-let W,H,mode=null,useCam=false,pose=null,S,last=0,lastVid=-1,prev=null;
+let W,H,mode=null,useCam=false,pose=null,S,last=0,lastVid=-1,lastDet=0,prev=null;
 const inp={px:0,swing:0,punch:0,guard:false,lean:0,seen:false};
-function size(){W=hud.width=innerWidth;H=hud.height=innerHeight;R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(W,H,false);V.aspect=W/H;V.fov=W<H?75:50;V.updateProjectionMatrix()}onresize=size;size();
+function size(){R&&R.setScissorTest(false);W=hud.width=innerWidth;H=hud.height=innerHeight;R.setPixelRatio(useCam?Math.min(1,960/Math.max(W,H)):Math.min(devicePixelRatio,2));R.setSize(W,H,false);R.setViewport(0,0,W,H);V.aspect=W/H;V.fov=W<H?75:50;V.updateProjectionMatrix()}onresize=size;size();
 
 async function initCam(){
  $('msg').textContent='Memuat kamera dan AI, tunggu sebentar…';
- video.srcObject=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'}});
+ video.srcObject=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:424},height:{ideal:320},frameRate:{ideal:30},facingMode:'user'}});
  await video.play();
  if(!pose){
   const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
   const v=await import(base+'/vision_bundle.mjs');
   const files=await v.FilesetResolver.forVisionTasks(base+'/wasm');
-  pose=await v.PoseLandmarker.createFromOptions(files,{runningMode:'VIDEO',baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'}});
+  pose=await v.PoseLandmarker.createFromOptions(files,{runningMode:'VIDEO',baseOptions:{delegate:'GPU',modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'}});
  }
 }
-async function start(m,withCam){
+let duo=false;const p2={px:0,swing:0,punch:0,guard:false,cd:0},keys={},was=[[],[]];
+addEventListener('keydown',e=>{keys[e.code]=true;if(duo)e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=false);
+function pads(){
+ const list=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(Boolean);
+ [[inp,'KeyA','KeyD','Space','KeyS'],[p2,'ArrowLeft','ArrowRight','Enter','ArrowDown']].forEach(([p,l,r,hit,grd],i)=>{
+  const g=list[i],btn=n=>!!(g&&g.buttons[n]&&g.buttons[n].pressed);
+  let ax=g&&Math.abs(g.axes[0])>.15?g.axes[0]:0;
+  const hp=remote[i];
+  ax+=(keys[r]||btn(15)||hp.r?1:0)-(keys[l]||btn(14)||hp.l?1:0);
+  p.px=clamp(p.px+ax*DT*2.2,-1,1);p.lean=ax*.8;
+  const h=!!keys[hit]||btn(0)||btn(2),gd=!!keys[grd]||!!hp.g||btn(1)||btn(4)||btn(5);
+  if(h&&!was[i][0]){p.swing=.35;p.punch=.2}was[i][0]=h;p.guard=gd})}
+const remote=[{},{}],conns=[null,null];let host=null;
+const who=()=>$('who').textContent=`P1: ${conns[0]?'tersambung':'menunggu'} · P2: ${conns[1]?'tersambung':'menunggu'}`;
+function play(m){$('lobby').style.display='none';start(m,false,true)}
+function openLobby(){
+ if(location.protocol==='file:'){$('msg').textContent='Upload dulu index.html ini ke Netlify Drop atau GitHub Pages, lalu buka link-nya di laptop.';return}
+ $('lobby').style.display='flex';if(host)return;
+ const id='gerak-'+Math.random().toString(36).slice(2,8);
+ host=new Peer(id);
+ host.on('open',()=>{const url=location.href.split('#')[0]+'#join='+id,q=qrcode(0,'M');q.addData(url);q.make();$('qr').innerHTML=q.createImgTag(6);$('link').textContent=url;who()});
+ host.on('error',()=>{$('who').textContent='Gagal tersambung. Cek internet lalu muat ulang.'});
+ host.on('connection',cn=>{
+  const i=conns[0]?1:0;if(conns[i]){cn.on('open',()=>{cn.send('penuh');setTimeout(()=>cn.close(),500)});return}
+  conns[i]=cn;
+  cn.on('open',()=>{cn.send('P'+(i+1));who()});
+  cn.on('data',d=>{const p=i?p2:inp;if(d.k==='h'){if(d.v){p.swing=.35;p.punch=.2}}else remote[i][d.k]=d.v});
+  cn.on('close',()=>{conns[i]=null;remote[i]={};who()})});
+}
+function joinPad(id){
+ $('menu').style.display='none';$('pad').style.display='flex';
+ const peer=new Peer(),say2=t=>$('pt').textContent=t;let cn,last=0,asked=false;
+ const send=(k,v)=>cn&&cn.open&&cn.send({k,v});
+ peer.on('open',()=>{cn=peer.connect(id);
+  cn.on('data',d=>say2(d==='penuh'?'Pemain sudah penuh':'Kamu '+d));
+  cn.on('close',()=>say2('Terputus, muat ulang halaman'))});
+ peer.on('error',()=>say2('Gagal menyambung, scan ulang QR'));
+ const shake=e=>{const a=e.acceleration;if(a&&Math.hypot(a.x,a.y,a.z)>18&&Date.now()-last>450){last=Date.now();send('h',1)}};
+ const motion=()=>{if(asked)return;asked=true;const M=window.DeviceMotionEvent;if(!M)return;
+  if(M.requestPermission)M.requestPermission().then(r=>r==='granted'&&addEventListener('devicemotion',shake)).catch(()=>{});else addEventListener('devicemotion',shake)};
+ for(const b of document.querySelectorAll('#pad button')){const k=b.dataset.k;
+  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);send(k,1);navigator.vibrate&&navigator.vibrate(20)};
+  b.onpointerup=b.onpointercancel=()=>send(k,0);
+  b.onclick=motion;b.oncontextmenu=e=>e.preventDefault()}
+}
+async function start(m,withCam,two){
  try{if(withCam)await initCam()}catch(e){$('msg').textContent='Kamera/AI gagal dimuat. Cek izin kamera dan internet, atau main tanpa kamera.';return}
- mode=m;useCam=withCam;prev=null;reset();
+ duo=!!two;Object.assign(inp,{px:0,swing:0,punch:0,guard:false,lean:0});Object.assign(p2,{px:0,swing:0,punch:0,cd:0});deco.visible=!duo;
+ mode=m;useCam=withCam;prev=null;reset();size();
+ R.shadowMap.enabled=!withCam;for(const sc of [T,B])sc.traverse(o=>{if(o.material)o.material.needsUpdate=true});
  $('menu').style.display='none';$('back').style.display='block';cam.style.display=withCam?'block':'none';
 }
 function toMenu(){mode=null;$('menu').style.display='flex';$('back').style.display=cam.style.display='none';$('msg').textContent='Pilih permainan.';
  if(video.srcObject){video.srcObject.getTracks().forEach(t=>t.stop());video.srcObject=null}}
 
 function track(t){
- if(!useCam||video.currentTime===lastVid||video.readyState<2)return;
+ if(!useCam||video.currentTime===lastVid||video.readyState<2||t-lastDet<50)return;
+ lastDet=t;
  lastVid=video.currentTime;
  const L=pose.detectForVideo(video,t).landmarks[0];
  cx.save();cx.scale(-1,1);cx.drawImage(video,-320,0,320,240);cx.restore();
@@ -66,17 +126,17 @@ function track(t){
  if(speed>3.5&&!inp.guard)inp.punch=.2;
 }
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function aim(e){if(!useCam)inp.px=inp.lean=clamp((e.clientX/W-.5)*2.5,-1,1)}
+function aim(e){if(!useCam&&!duo)inp.px=inp.lean=clamp((e.clientX/W-.5)*2.5,-1,1)}
 onpointermove=aim;
-onpointerdown=e=>{aim(e);if(!useCam){inp.swing=.35;inp.punch=.2}};
-onkeydown=e=>{if(e.key===' '){inp.swing=.35;inp.punch=.2}if(e.key==='Shift')inp.guard=true};
+onpointerdown=e=>{aim(e);if(!useCam&&!duo){inp.swing=.35;inp.punch=.2}};
+onkeydown=e=>{if(duo)return;if(e.key===' '){inp.swing=.35;inp.punch=.2}if(e.key==='Shift')inp.guard=true};
 onkeyup=e=>{if(e.key==='Shift')inp.guard=false};
 
 function reset(){
  S={me:0,cpu:0,text:'Siap!',tt:1.5,over:false,hp:100,ehp:100,time:60,cd:0,next:2,wind:0,side:0,hit:0,ehit:0,dodge:0};
  serve();S.wait=2;
 }
-function serve(){Object.assign(S,{z:1,dir:-1,bx:0,from:0,to:Math.random()*1.4-.7,wait:1.2,rally:0})}
+function serve(){Object.assign(S,{z:1,dir:-1,bx:0,from:0,to:Math.random()*1.4-.7,wait:1.2,rally:0});if(duo&&(S.me+S.cpu)%2)Object.assign(S,{z:0,dir:1})}
 function say(t){S.text=t;S.tt=1}
 
 function tennis(dt){
@@ -86,14 +146,24 @@ function tennis(dt){
  S.bx=S.from+(S.to-S.from)*clamp(S.dir<0?1-S.z:S.z,0,1);
  if(S.dir<0&&S.z<.16&&inp.swing>0&&Math.abs(S.bx-inp.px)<.45){
   S.dir=1;S.from=S.bx;S.to=clamp((S.bx-inp.px)*2+Math.random()-.5,-.9,.9);S.rally++;inp.swing=0;say(S.z<.08?'Pas!':'Bagus!')}
- else if(S.z<-.1){S.cpu++;say('Luput');point()}
+ else if(S.z<-.1){S.cpu++;say(duo?'Poin P2!':'Luput');point()}
+ else if(duo){if(S.dir>0&&S.z>.84&&p2.swing>0&&Math.abs(S.bx+p2.px)<.45){S.dir=-1;S.from=S.bx;S.to=clamp((S.bx+p2.px)*2+Math.random()-.5,-.9,.9);S.rally++;p2.swing=0}
+  else if(S.z>1.1){S.me++;say('Poin P1!');point()}}
  else if(S.dir>0&&S.z>=1){
   if(Math.random()<.1+S.rally*.05){S.me++;say('Poin!');point()}
   else{S.dir=-1;S.from=S.bx;S.to=Math.random()*1.6-.8}}
 }
-function point(){if(S.me>=5||S.cpu>=5){S.over=true;S.text=S.me>=5?'Kamu menang!':'Kamu kalah';S.tt=999}else serve()}
+function point(){if(S.me>=5||S.cpu>=5){S.over=true;S.text=duo?(S.me>=5?'P1 menang!':'P2 menang!'):S.me>=5?'Kamu menang!':'Kamu kalah';S.tt=999}else serve()}
 
+function duel(dt){
+ S.time-=dt;S.cd-=dt;p2.cd-=dt;
+ const strike=(a,d)=>{if(d.guard){say('Ditangkis');return 2}if(Math.abs(d.lean)>.35){say('Meleset');return 0}say('Kena!');return 7};
+ if(inp.punch>0&&S.cd<=0){S.cd=.45;inp.punch=0;const n=strike(inp,p2);S.ehp-=n;if(n>2)S.ehit=.25}
+ if(p2.punch>0&&p2.cd<=0){p2.cd=.45;p2.punch=0;const n=strike(p2,inp);S.hp-=n;if(n>2)S.hit=.3}
+ if(S.hp<=0||S.ehp<=0||S.time<=0){S.over=true;S.text=S.hp===S.ehp?'Seri!':S.hp>S.ehp?'P1 menang!':'P2 menang!';S.tt=999}
+}
 function boxing(dt){
+ if(duo)return duel(dt);
  S.time-=dt;S.cd-=dt;
  if(inp.punch>0&&S.cd<=0){S.cd=.45;inp.punch=0;const d=S.wind>0?4:7;S.ehp-=d;S.ehit=.25;say('Kena!')}
  if(S.wind>0){S.wind-=dt;
@@ -143,8 +213,9 @@ floor(T,40,50,'#c9577f',-.12);floor(T,9,13,'#3a22c4',-.05);
 for(const [w,d,px,pz] of [[.08,12,-4,-1],[.08,12,4,-1],[8,.08,0,5],[8,.08,0,-7],[8,.08,0,2],[8,.08,0,-4],[.08,6,0,-1]])box(T,w,.02,d,'#fff',px,.01,pz);
 box(T,9,.08,.08,'#fff',0,.9,-1);for(let i=-18;i<=18;i++)box(T,.02,.85,.02,'#ddd',i/4,.45,-1);
 for(const h of [.3,.6])box(T,9,.02,.02,'#ddd',0,h,-1);
-for(let i=-5;i<=5;i++){const px=i*2.6;cyl(T,.12,.18,2,'#7a3418',px,1,-12);ball(T,.8,'#2e9e78',px,2.3,-12)}
-ball(T,2,'#ffc229',6,3,-22);
+const deco=new THREE.Group();T.add(deco);
+for(let i=-5;i<=5;i++){const px=i*2.6;cyl(deco,.12,.18,2,'#7a3418',px,1,-12);ball(deco,.8,'#2e9e78',px,2.3,-12)}
+ball(deco,2,'#ffc229',6,3,-22);
 const me=man(T,'#2f7de1'),foe=man(T,'#e8435c'),tb=ball(T,.16,'#e8ff3a');
 me.g.rotation.y=Math.PI;
 const racket=new THREE.Group();me.g.add(racket);
@@ -164,23 +235,42 @@ const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 function swingPath(t){const back=[-1,1.3,-.55],front=[-.75,1.25,.85],end=[.45,1.9,.45],rest=[-.8,1.15,.4];
  return t<.08?mix(rest,back,t/.08):t<.2?mix(back,front,(t-.08)/.12):t<.34?mix(front,end,(t-.2)/.14):t<.55?mix(end,rest,(t-.34)/.21):rest}
 function fall(m,down){m.g.rotation.x+=((down?-1.45:0)-m.g.rotation.x)*ease(down?5:12)}
+function view(sc,i,pos,look){
+ const side=W>=H,w=side?W/2:W,h=side?H:H/2,vx=side?i*w:0,vy=side?0:(1-i)*h;
+ R.setScissorTest(true);R.setViewport(vx,vy,w,h);R.setScissor(vx,vy,w,h);
+ V.aspect=w/h;V.fov=w<h?75:55;V.updateProjectionMatrix();V.position.set(...pos);V.lookAt(...look);R.render(sc,V);
+ text('P'+(i+1),vx+w/2,H-vy-18,24,i?'#ff6b81':'#6bb6ff');
+}
+let sw2=0;
+function drawBoxDuo(){
+ [[hero,inp,S.cd,1.1,S.hit,S.hp<=S.ehp,1],[enemy,p2,p2.cd,-.4,S.ehit,S.ehp<=S.hp,-1]].forEach(([m,p,cd,z,hurt,lose,f])=>{
+  const t=.45-cd,jab=cd>0&&t<.25?Math.sin(t/.25*Math.PI):0,q=d=>p.guard?[d*.18,1.95,.5]:[d*.5,1.6,.45];
+  m.g.position.x+=(f*p.lean*1.4-m.g.position.x)*ease(12);m.g.position.z=z+f*(Math.max(0,hurt)-jab*.25);
+  m.g.rotation.y=f>0?Math.PI:0;m.g.rotation.z=0;
+  m.anim([q(-1),jab?mix(q(1),[.05,1.85,1.5],jab):q(1)],35);
+  if(S.over)fall(m,lose);else m.g.rotation.x=-Math.max(0,hurt)*.7});
+ view(B,0,[hero.g.position.x*.5,3.3,5.2],[0,1.3,-.5]);view(B,1,[enemy.g.position.x*.5,3.3,-4.5],[0,1.3,1.2]);
+}
 function drawTennis(){
+ if(duo){if(p2.swing>sw2&&A.fsw>.4)A.fsw=0;sw2=p2.swing}
  if(inp.swing>A.sing&&A.sw>.4)A.sw=0;A.sing=inp.swing;A.sw+=DT;
  if(A.dir>0&&S.dir<0&&S.rally>0)A.fsw=.1;A.dir=S.dir;A.fsw+=DT;
  const px=me.g.position.x+(inp.px*4-me.g.position.x)*ease(9);
  me.g.position.set(px,0,5.3);me.g.rotation.y=Math.PI+(A.sw<.55?Math.sin(A.sw/.55*Math.PI*2)*-.7:0);
  me.anim([swingPath(A.sw),[.7,1.3,.4]],30);
  const h=me.arms[0];racket.position.copy(h.cur);racket.quaternion.setFromUnitVectors(UP,h.cur.clone().sub(h.s).add(new THREE.Vector3(0,.5,0)).normalize());
- const target=(S.dir>0?S.to:S.bx)*4;
- foe.g.position.set(foe.g.position.x+(target-foe.g.position.x)*ease(5),0,-7.3);
+ const target=duo?-p2.px*4:(S.dir>0?S.to:S.bx)*4;
+ foe.g.position.set(foe.g.position.x+(target-foe.g.position.x)*ease(duo?9:5),0,-7.3);
  foe.g.rotation.y=A.fsw<.55?Math.sin(A.fsw/.55*Math.PI*2)*.7:0;
  foe.anim([swingPath(A.fsw),[.7,1.3,.4]],30);
  fall(me,S.over&&S.cpu>S.me);fall(foe,S.over&&S.me>S.cpu);
  tb.position.set(S.bx*4,.5+Math.abs(Math.sin(S.z*Math.PI*1.5))*1.8,5-S.z*12);tb.rotation.x+=DT*12;
+ if(duo){view(T,0,[inp.px*1.2,4.3,10.5],[0,.6,-1]);view(T,1,[-p2.px*1.2,4.3,-12.5],[0,.6,-1]);text(`P1 ${S.me} - ${S.cpu} P2`,W/2,44,30);return}
  V.position.x+=(inp.px*1.2-V.position.x)*ease(5);V.position.y=4.3;V.position.z=10.5;V.lookAt(0,.6,-1);R.render(T,V);
  text(`KAMU ${S.me} - ${S.cpu} CPU`,W/2,50,30);
 }
 function drawBox(){
+ if(duo){drawBoxDuo()}else{
  if(S.cd>A.cd+.1){A.punch=0;A.side^=1}A.cd=S.cd;A.punch+=DT;
  if(A.wind>0&&S.wind<=0)A.snap=0;if(S.wind>0)A.foeSide=S.side;A.wind=S.wind;A.snap+=DT;
  const w=S.wind>0?1-S.wind/.85:0,jab=A.punch<.25?Math.sin(A.punch/.25*Math.PI):0,flinch=Math.max(0,S.ehit)*4;
@@ -199,10 +289,10 @@ function drawBox(){
  hero.anim([hit(-1),hit(1)],35);
  if(S.over){fall(enemy,S.ehp<S.hp);fall(hero,S.hp<=S.ehp)}else{enemy.g.rotation.x=-flinch*.22;hero.g.rotation.x=-Math.max(0,S.hit)*.7}
  const shake=Math.max(0,S.hit,S.ehit*.5)*Math.sin(NOW*70)*.4;
- V.position.set(inp.lean*.8+shake,3.3,5.2);V.lookAt(0,1.3,-.5);R.render(B,V);
+ V.position.set(inp.lean*.8+shake,3.3,5.2);V.lookAt(0,1.3,-.5);R.render(B,V);}
  if(S.wind>0)text(S.side===0?'LURUS! tangkis / miring':S.side<0?'Kiri! miring ke KANAN':'Kanan! miring ke KIRI',W/2,H*.2,Math.min(28,W/16),'#ffc229');
  const bw=W*.38;
- [[S.hp,12,'#2f7de1','KAMU'],[S.ehp,W-12-bw,'#e8435c','CPU']].forEach(([hp,bx,col,n])=>{x.fillStyle='#0008';x.fillRect(bx,20,bw,18);x.fillStyle=col;x.fillRect(bx,20,bw*Math.max(0,hp)/100,18);text(n,bx+bw/2,62,18)});
+ [[S.hp,12,'#2f7de1',duo?'P1':'KAMU'],[S.ehp,W-12-bw,'#e8435c',duo?'P2':'CPU']].forEach(([hp,bx,col,n])=>{x.fillStyle='#0008';x.fillRect(bx,20,bw,18);x.fillStyle=col;x.fillRect(bx,20,bw*Math.max(0,hp)/100,18);text(n,bx+bw/2,62,18)});
  text(Math.ceil(Math.max(0,S.time)),W/2,40,30);
  if(S.hit>0){x.fillStyle=`rgba(255,40,60,${S.hit})`;x.fillRect(0,0,W,H)}
 }
@@ -210,16 +300,17 @@ function drawBox(){
 function loop(t){
  const dt=Math.min(.05,(t-last)/1000);last=t;DT=Math.max(.001,dt);NOW=t/1000;
  if(mode){
-  track(t);x.clearRect(0,0,W,H);
+  if(duo)pads();track(t);x.clearRect(0,0,W,H);
   if(!S.over&&(!useCam||inp.seen))mode==='tenis'?tennis(dt):boxing(dt);
   mode==='tenis'?drawTennis():drawBox();
   if(useCam&&!inp.seen)text('Badanmu belum kelihatan',W/2,H/2,26);
   else if(S.tt>0)text(S.text,W/2,H*.32,44,'#ffc229');
   if(S.over)text('Tekan Menu untuk main lagi',W/2,H*.4,20);
-  for(const k of ['swing','punch'])inp[k]-=dt;
+  for(const k of ['swing','punch']){inp[k]-=dt;p2[k]-=dt}
   for(const k of ['tt','hit','ehit'])S[k]-=dt;
  }
  requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+if(location.hash.startsWith('#join='))joinPad(location.hash.slice(6));
 </script></body></html>
