@@ -16,21 +16,35 @@ button{font:800 20px system-ui;padding:14px 28px;border:0;border-bottom:5px soli
 #lobby,#pad{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#2a1466;color:#fff;text-align:center;padding:12px;user-select:none;-webkit-user-select:none;z-index:5;overflow:auto}
 #qr img{width:min(50vw,38vh);height:auto;border:8px solid #fff}
 #pad .row{display:flex;gap:10px;width:100%;flex:1}#pad button{flex:1;min-width:0;font-size:28px}
+#menu,#lobby{justify-content:safe center;overflow:auto;gap:8px}
+#menu>*,#lobby>*{flex:none}#menu h1{font-size:min(56px,11vh)}#menu p{margin:0;font-size:13px}
+.gr{display:flex;gap:6px;width:100%;max-width:620px;align-items:center;justify-content:center}.gr b{width:74px;text-align:left;font-size:14px}
+#menu .gr button{flex:1;min-width:0;padding:8px 4px;font-size:14px;border-bottom-width:3px}
+#kode{flex:1;min-width:0;font-size:16px;padding:8px;border:0;border-radius:10px;text-align:center}
+#lobby button{padding:8px 20px;font-size:16px}
+#again{position:fixed;left:50%;top:55%;transform:translateX(-50%);display:none;z-index:4}
+#dim{position:fixed;inset:0;background:#0009;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);opacity:0;transition:opacity .5s;pointer-events:none}
+#ctl{position:fixed;left:0;right:0;bottom:0;display:none;justify-content:space-between;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));pointer-events:none;z-index:3}
+#ctl div{display:flex;gap:10px}#ctl button{pointer-events:auto;min-width:0;width:min(19vw,110px);height:72px;padding:0;font-size:20px;opacity:.85;touch-action:none;user-select:none;-webkit-user-select:none}
+#back{bottom:auto;top:76px;right:8px}
+#lvl{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:safe center;gap:7px;overflow:auto;background:#2a1466ee;color:#fff;z-index:6;padding:10px}
+#lvl>*{flex:none;margin:0}#lvl h2{font-size:20px}#lvl button{min-width:180px;padding:7px 16px;font-size:15px}
+#ctl button,#back,#again{background:#ffc229a8;border-bottom-color:#b56b0099}
+#menu .gr button{padding:6px 4px;font-size:13px}#ctl button{width:min(16vw,90px);height:58px;font-size:16px}#again,#back{font-size:14px;padding:8px 14px;min-width:0}
 </style></head><body>
-<canvas id="g"></canvas><canvas id="h"></canvas><canvas id="cam" width="320" height="240"></canvas>
-<div id="menu"><h1>GERAK!</h1><p id="msg">Berdiri 1,5–2 meter dari kamera, badan atas kelihatan.</p>
-<div><input id="kode" inputmode="numeric" maxlength="6" placeholder="Kode 6 angka" style="font-size:20px;width:150px;padding:10px;border-radius:10px;border:0;text-align:center"> <button style="min-width:0" onclick="joinCode()">Gabung</button></div>
-<button id="gfx" onclick="setQ((Q+1)%3)"></button>
-<button onclick="openLobby()">Main 2 pemain pakai HP</button>
-<button onclick="start('tenis',false,true)">Tenis 2 pemain</button>
-<button onclick="start('tinju',false,true)">Tinju 2 pemain</button>
-<button onclick="start('tenis',true)">Tenis pakai kamera</button>
-<button onclick="start('tinju',true)">Tinju pakai kamera</button>
-<button onclick="start('tenis',false)">Tenis tanpa kamera</button>
-<button onclick="start('tinju',false)">Tinju tanpa kamera</button></div>
+<canvas id="g"></canvas><div id="dim"></div><canvas id="h"></canvas><canvas id="cam" width="320" height="240"></canvas>
+<div id="menu"><h1>GERAK!</h1><p id="msg">Pilih permainan.</p>
+<div class="gr"><b>Tenis</b><button onclick="pick('tenis',true)">Kamera</button><button onclick="pick('tenis',false)">Tanpa kamera</button><button onclick="start('tenis',false,true)">2 pemain 1 layar</button></div>
+<div class="gr"><b>Pingpong</b><button onclick="pick('pingpong',true)">Kamera</button><button onclick="pick('pingpong',false)">Tanpa kamera</button><button onclick="start('pingpong',false,true)">2 pemain 1 layar</button></div>
+<div class="gr"><b>Tinju</b><button onclick="pick('tinju',true)">Kamera</button><button onclick="pick('tinju',false)">Tanpa kamera</button><button onclick="start('tinju',false,true)">2 pemain 1 layar</button></div>
+<div class="gr"><button onclick="openLobby()">Mabar HP (scan / kode)</button><button id="gfx" onclick="setQ((Q+1)%3)"></button></div>
+<div class="gr"><input id="kode" inputmode="numeric" maxlength="6" placeholder="Kode 6 angka"><button onclick="joinCode()">Gabung jadi stik</button></div></div>
+<div id="lvl"><h2>Pilih level musuh</h2><button onclick="choose(0)">Mudah</button><button onclick="choose(1)">Normal</button><button onclick="choose(2)">Susah</button><button onclick="choose(3)">Extreme</button><button onclick="choose(4)">Mustahil</button><button onclick="$('lvl').style.display='none'">Kembali</button></div>
 <div id="lobby"><h2>Scan pakai HP</h2><div id="qr"></div><div id="code" style="font-size:44px;font-weight:900;letter-spacing:6px;color:#ffc229;user-select:all"></div><small id="link"></small><p id="who">Menyiapkan…</p>
-<button onclick="play('tenis')">Mulai Tenis</button><button onclick="play('tinju')">Mulai Tinju</button><button onclick="$('lobby').style.display='none'">Kembali</button></div>
+<button onclick="play('tenis')">Mulai Tenis</button><button onclick="play('pingpong')">Mulai Pingpong</button><button onclick="play('tinju')">Mulai Tinju</button><button onclick="$('lobby').style.display='none'">Kembali</button></div>
 <div id="pad"><button id="out" style="flex:none;min-width:0;align-self:flex-end;font-size:16px;padding:8px 16px">✕ Keluar</button><h3 id="pt">Menyambung…</h3><div class="row"><button data-k="l">◀</button><button data-k="r">▶</button></div><div class="row"><button data-k="g">TANGKIS</button><button data-k="h">PUKUL!</button></div><small>Bisa juga ayunkan HP buat memukul (pegang erat).</small></div>
+<button id="again" onclick="again()">↻ Main Lagi</button>
+<div id="ctl"><div><button data-c="l">◀</button><button data-c="r">▶</button></div><div><button data-c="g">DEFENSE</button><button data-c="h">AYUN</button></div></div>
 <button id="back" onclick="toMenu()">Menu</button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
@@ -122,11 +136,14 @@ async function start(m,withCam,two){
  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}
  try{if(withCam)await initCam()}catch(e){$('msg').textContent='Kamera/AI gagal dimuat. Cek izin kamera dan internet, atau main tanpa kamera.';return}
  duo=!!two;Object.assign(inp,{px:0,swing:0,punch:0,guard:false,lean:0});Object.assign(p2,{px:0,swing:0,punch:0,cd:0});deco.visible=!duo;
+ setPing(m==='pingpong');
  mode=m;useCam=withCam;prev=null;reset();size();
  applyQ();
  $('menu').style.display='none';$('back').style.display='block';cam.style.display=withCam?'block':'none';
 }
-function toMenu(){mode=null;$('menu').style.display='flex';$('back').style.display=cam.style.display='none';cam.classList.remove('big');$('msg').textContent='Pilih permainan.';
+function again(){const ready=S.ready;reset();S.ready=ready;$('again').style.display='none';$('dim').style.opacity=0;
+ for(const p of [inp,p2])Object.assign(p,{swing:0,punch:0});p2.cd=0}
+function toMenu(){mode=null;$('ctl').style.display='none';for(const k in held)held[k]=false;$('dim').style.opacity=0;$('again').style.display='none';$('menu').style.display='flex';$('back').style.display=cam.style.display='none';cam.classList.remove('big');$('msg').textContent='Pilih permainan.';
  if(video.srcObject){video.srcObject.getTracks().forEach(t=>t.stop());video.srcObject=null}}
 
 function scan(hands,pts){
@@ -138,6 +155,21 @@ function scan(hands,pts){
  cx.fillText(S.scanOk?'DEFENSE TERDETEKSI, tahan…':'Kepalkan tangan, angkat di depan muka',160,18);
  cx.fillStyle='#555';cx.fillRect(40,28,240,9);cx.fillStyle='#3dff7a';cx.fillRect(40,28,240*Math.min(1,(S.hold||0)/1.5),9);
 }
+const held={};let moved=false;
+for(const b of document.querySelectorAll('#ctl button')){const k=b.dataset.c;
+ b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held[k]=true;if(k==='h'){inp.swing=.35;inp.punch=.2}if(k==='g')inp.guard=true};
+ b.onpointerup=b.onpointercancel=()=>{held[k]=false;if(k==='g')inp.guard=false};b.oncontextmenu=e=>e.preventDefault()}
+function controls(){
+ const show=mode&&!useCam&&!duo;$('ctl').style.display=show?'flex':'none';if(!show)return;
+ const box=mode==='tinju',h=document.querySelector('#ctl [data-c=h]'),g=document.querySelector('#ctl [data-c=g]');
+ h.textContent=box?'TINJU':'AYUN';g.style.display=box?'':'none';
+ const dir=(held.r?1:0)-(held.l?1:0);
+ if(dir){moved=true;inp.px=clamp(inp.px+dir*DT*2.2,-1,1);inp.lean=dir*.8}else if(moved){moved=false;inp.lean=0}
+}
+let L=1,pending=null;
+const lv=()=>duo?1:L,SPD=[.8,1,1.15,1.3,1.5],MISS=[2.5,1,.55,.25,0],WIND=[1.2,.85,.7,.55,.42],GAP=[1.6,1,.75,.55,.38],DMG=[8,12,14,17,22],BLOCK=[0,0,.2,.4,.6];
+function pick(m,c){pending=[m,c];$('lvl').style.display='flex'}
+function choose(n){L=n;$('lvl').style.display='none';start(...pending)}
 function track(t){
  if(!useCam||video.currentTime===lastVid||video.readyState<2||t-lastDet<50)return;
  lastDet=t;
@@ -166,9 +198,9 @@ function track(t){
  if(speed>3.5&&!inp.guard)inp.punch=.2;
 }
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function aim(e){if(!useCam&&!duo)inp.px=inp.lean=clamp((e.clientX/W-.5)*2.5,-1,1)}
+function aim(e){if(e.pointerType==='mouse'&&!useCam&&!duo)inp.px=inp.lean=clamp((e.clientX/W-.5)*2.5,-1,1)}
 onpointermove=aim;
-onpointerdown=e=>{aim(e);if(!useCam&&!duo){inp.swing=.35;inp.punch=.2}};
+onpointerdown=e=>{aim(e);if(e.pointerType==='mouse'&&!e.target.closest('button')&&!useCam&&!duo){inp.swing=.35;inp.punch=.2}};
 onkeydown=e=>{if(duo)return;if(e.key===' '){inp.swing=.35;inp.punch=.2}if(e.key==='Shift')inp.guard=true};
 onkeyup=e=>{if(e.key==='Shift')inp.guard=false};
 
@@ -176,7 +208,7 @@ function reset(){
  S={me:0,cpu:0,text:'Siap!',tt:1.5,over:false,hp:100,ehp:100,time:60,cd:0,next:2,wind:0,side:0,hit:0,ehit:0,dodge:0};
  serve();S.wait=2;
 }
-function serve(){const w=(S.me+S.cpu)%2;Object.assign(S,{z:w?1:0,dir:w?-1:1,bx:0,from:0,to:Math.random()*1.4-.7,wait:.8,rally:0,sv:{w,t:-1,wait:1.3},fx:S.fx||0,pow:.5});if(S.me===4||S.cpu===4)say('MATCH POINT!')}
+function serve(){const w=(S.me+S.cpu)%2;Object.assign(S,{z:w?1:0,dir:w?-1:1,bx:0,from:0,to:Math.random()*1.4-.7,wait:.8,rally:0,sv:{w,t:-1,wait:1.3},fx:S.fx||0,pow:.5});if(S.me===LIM()-1||S.cpu===LIM()-1)say('MATCH POINT!')}
 function serving(dt){
  const v=S.sv,p=v.w?p2:inp,human=!v.w||duo;
  S.bx=v.w?(duo?-p2.px:0):inp.px;
@@ -189,12 +221,14 @@ function tone(f,d,type='square',vol=.15,to=f,at=0){if(!AC)return;const t=AC.curr
 function noise(d,vol,f){if(!AC)return;const n=AC.sampleRate*d|0,b=AC.createBuffer(1,n,AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n);const src=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();src.buffer=b;fl.type='bandpass';fl.frequency.value=f;g.gain.value=vol;src.connect(fl).connect(g).connect(AC.destination);src.start()}
 const SFX={hit:()=>{tone(700,.09,'triangle',.4,220);noise(.05,.4,2500)},punch:()=>{tone(140,.18,'sine',.6,45);noise(.1,.6,700)},block:()=>{tone(320,.07,'square',.2,200);noise(.05,.3,1800)},miss:()=>noise(.25,.35,1100),
  point:()=>{[523,659,784].forEach((f,i)=>tone(f,.18,'square',.12,f,i*.1));noise(1,.25,900)}};
-function say(t,snd){S.text=t;S.tt=1;snd&&SFX[snd]()}
+const PING={'SMASH!':'SMASH KILAT!','FOREHAND!':'TOPSPIN DRIVE!','BACKHAND!':'BACKHAND FLICK!','P2 FOREHAND!':'P2 TOPSPIN DRIVE!','P2 BACKHAND!':'P2 BACKHAND FLICK!',
+ 'WINNER!':'CHO!','WINNER P1!':'CHO! POIN P1','WINNER P2!':'CHO! POIN P2','ACE!':'SERVIS MAUT!','Luput':'Lolos!','MATCH POINT!':'GAME POINT!','SERVIS KENCANG!':'SERVIS TOPSPIN!','Servis pelan':'SERVIS CHOP!'};
+function say(t,snd){if(mode==='pingpong')t=PING[t]||t;S.text=t;S.tt=1;snd&&SFX[snd]()}
 
 function tennis(dt){
  if(S.wait>0){S.wait-=dt;return}
  if(S.sv){serving(dt);return}
- const sp=Math.min(1,.55+S.rally*.04)*(S.rally?1:.6+S.pow*.9);
+ const sp=Math.min(1,.55+S.rally*.04)*(S.rally?1:.6+S.pow*.9)*(mode==='pingpong'?1.15:1)*SPD[lv()];
  S.z+=S.dir*sp*dt;
  S.bx=S.from+(S.to-S.from)*clamp(S.dir<0?1-S.z:S.z,0,1);
  if(S.dir<0&&S.z<.16&&inp.swing>0&&Math.abs(S.bx-inp.px)<.45){
@@ -203,10 +237,11 @@ function tennis(dt){
  else if(duo){if(S.dir>0&&S.z>.84&&p2.swing>0&&Math.abs(S.bx+p2.px)<.45){S.dir=-1;S.from=S.bx;S.to=clamp((S.bx+p2.px)*2+Math.random()-.5,-.9,.9);S.rally++;say(S.bx<=-p2.px?'P2 FOREHAND!':'P2 BACKHAND!','hit');p2.swing=0;S.fx++}
   else if(S.z>1.1){S.me++;say(S.rally?'WINNER P1!':'ACE!','point');point()}}
  else if(S.dir>0&&S.z>=1){
-  if(Math.random()<.1+S.rally*.05+(S.rally?0:(S.pow-.5)*.3)){S.me++;say(S.rally?'WINNER!':'ACE!','point');point()}
+  if(Math.random()<(.1+S.rally*.05+(S.rally?0:(S.pow-.5)*.3))*MISS[lv()]){S.me++;say(S.rally?'WINNER!':'ACE!','point');point()}
   else{S.dir=-1;S.from=S.bx;S.to=Math.random()*1.6-.8;S.fx++;SFX.hit()}}
 }
-function point(){if(S.me>=5||S.cpu>=5){S.over=true;S.text=duo?(S.me>=5?'P1 menang!':'P2 menang!'):S.me>=5?'Kamu menang!':'Kamu kalah';S.tt=999}else serve()}
+const LIM=()=>mode==='pingpong'?11:5;
+function point(){if(S.me>=LIM()||S.cpu>=LIM()){S.over=true;S.text=duo?(S.me>=LIM()?'P1 menang!':'P2 menang!'):S.me>=LIM()?'Kamu menang!':'Kamu kalah';S.tt=999}else serve()}
 
 function duel(dt){
  S.time-=dt;S.cd-=dt;p2.cd-=dt;
@@ -223,13 +258,13 @@ function punchPos(q,d,k,u){if(u>=1)return q;const out=Math.sin(u*Math.PI);
 function boxing(dt){
  if(duo)return duel(dt);
  S.time-=dt;S.cd-=dt;
- if(inp.punch>0&&S.cd<=0){S.cd=.45;inp.punch=0;const k=S.combo=((S.combo??-1)+1)%4,c=S.wind>0;S.ehp-=PUNCH[k][1]+(c?2:0);S.ehit=.25;say((c?'COUNTER ':'')+PUNCH[k][0]+'!','punch')}
+ if(inp.punch>0&&S.cd<=0){S.cd=.45;inp.punch=0;const k=S.combo=((S.combo??-1)+1)%4,c=S.wind>0;if(!c&&Math.random()<BLOCK[lv()])say('Ditangkis musuh','block');else{S.ehp-=PUNCH[k][1]+(c?2:0);S.ehit=.25;say((c?'COUNTER ':'')+PUNCH[k][0]+'!','punch')}}
  if(S.wind>0){S.wind-=dt;
   if(S.wind<=0){
    const dodged=S.side===0?Math.abs(inp.lean)>.35:inp.lean*S.side<-.3;
-   if(dodged)say('Menghindar!','miss');else if(inp.guard)say('Ditangkis','block');else{S.hp-=12;S.hit=.35;say(S.side?'Kena HOOK!':'Kena STRAIGHT!','punch')}
-   S.next=.8+Math.random()*1.4}}
- else if((S.next-=dt)<=0){S.wind=.85;S.side=[-1,0,1][Math.random()*3|0]}
+   if(dodged)say('Menghindar!','miss');else if(inp.guard)say('Ditangkis','block');else{S.hp-=DMG[lv()];S.hit=.35;say(S.side?'Kena HOOK!':'Kena STRAIGHT!','punch')}
+   S.next=(.8+Math.random()*1.4)*GAP[lv()]}}
+ else if((S.next-=dt)<=0){S.wind=WIND[lv()];S.side=[-1,0,1][Math.random()*3|0]}
  if(S.hp<=0||S.ehp<=0||S.time<=0){S.over=true;S.text=S.hp>S.ehp?'Kamu menang!':'Kamu kalah';S.tt=999}
 }
 
@@ -250,20 +285,29 @@ function limb(g,c1,c2,len,w){const a=box(g,w,1,w,c1),b=box(g,w*.92,1,w*.92,c2);
  return(from,to,bend)=>{const mid=from.clone().add(to).multiplyScalar(.5),h=from.distanceTo(to)/2;mid.addScaledVector(vec(bend).normalize(),Math.sqrt(Math.max(0,len*len-h*h)));seg(a,from,mid);seg(b,mid,to)}}
 function man(sc,shirt,glove){
  const g=new THREE.Group();sc.add(g);g.rotation.order='YXZ';
- const torso=box(g,.72,.75,.38,shirt),head=new THREE.Group();g.add(head);
+ const skin='#f2a87a',kit=!!glove,torso=box(g,kit?.66:.72,kit?.52:.75,kit?.34:.38,kit?skin:shirt),hips=box(g,kit?.7:.66,kit?.26:.22,kit?.42:.4,kit?shirt:'#3b2a6b'),head=new THREE.Group();g.add(head);
  box(head,.54,.52,.5,'#f2a87a');box(head,.6,.18,.56,'#7a3418',0,.3,-.02);box(head,.6,.4,.12,'#7a3418',0,.08,-.27);
  for(const d of [-1,1])box(head,.07,.11,.02,'#222',d*.13,.04,.26);box(head,.2,.05,.02,'#8a2f2f',0,-.13,.26);
- const legs=[-1,1].map(d=>({d,draw:limb(g,'#3b2a6b','#3b2a6b',.44,.27),shoe:box(g,.29,.15,.42,'#fff')}));
- const arms=[-1,1].map(d=>({d,draw:limb(g,shirt,'#f2a87a',.47,.21),h:box(g,glove?.38:.2,glove?.36:.2,glove?.4:.2,glove||'#f2a87a'),cur:new THREE.Vector3(d*.55,1.1,.3),s:new THREE.Vector3()}));
- let phase=0,run=0,old=null;
- return{g,arms,anim(hands,speed=18){
-  const p=g.position,vx=old?(p.x-old)/DT:0;old=p.x;
-  run+=(Math.min(1,Math.abs(vx)/2)-run)*ease(10);phase+=DT*(4+run*9);
-  const bob=Math.abs(Math.sin(phase))*.1*run+Math.sin(NOW*3)*.025;
-  torso.position.y=1.2+bob;torso.rotation.z=Math.max(-.25,Math.min(.25,vx*.05));head.position.y=1.86+bob;head.rotation.z=-torso.rotation.z*.5;
-  legs.forEach(l=>{const sw=Math.sin(phase+(l.d>0?Math.PI:0))*run,foot=new THREE.Vector3(l.d*.27+sw*.25,.08+Math.max(0,sw)*.28,l.d*.06+sw*.15);
-   l.draw(new THREE.Vector3(l.d*.2,.85+bob*.5,0),foot,[0,0,1]);l.shoe.position.copy(foot).z+=.07});
-  arms.forEach((m,i)=>{m.cur.lerp(vec(hands[i]),ease(speed));m.s.set(m.d*.45,1.48+bob,0);m.draw(m.s,m.cur,[m.d,-.7,-.5]);m.h.position.copy(m.cur)})}};
+ const legs=[-1,1].map(d=>({d,draw:limb(g,kit?shirt:'#3b2a6b',kit?skin:'#3b2a6b',.44,kit?.26:.27),shoe:box(g,.29,kit?.3:.15,.42,kit?'#222':'#fff')}));
+ const arms=[-1,1].map(d=>({d,draw:limb(g,kit?skin:shirt,skin,.47,.21),h:box(g,glove?.38:.2,glove?.36:.2,glove?.4:.2,glove||'#f2a87a'),cur:new THREE.Vector3(d*.55,1.1,.3),vel:new THREE.Vector3(),s:new THREE.Vector3()}));
+ if(kit){ // celana tinju (sabuk + garis), otot dada & perut, manset sarung tangan
+  box(hips,.74,.09,.46,'#fff',0,.11,0);box(hips,.16,.07,.02,'#ffc229',0,.11,.24);
+  for(const d of [-1,1])box(torso,.28,.16,.03,'#e89a6c',d*.16,.1,.17);box(torso,.025,.2,.02,'#d98a5e',0,-.12,.171);for(const y of [-.07,-.16])box(torso,.22,.02,.02,'#d98a5e',0,y,.171);
+  arms.forEach(m=>box(m.h,.3,.3,.1,'#fff',0,0,-.22))}
+ let phase=0,run=0,sl=0,old=null,vs=0,cr=0,tw=0,lk=0;
+ const me={g,arms,head,crouch:0,twist:0,look:0,hop:0,box:false,slip:0,stance:0,nod:0,anim(hands,speed=18){
+  const p=g.position,vx=old===null?0:(p.x-old)/DT;old=p.x;vs+=(vx-vs)*ease(12);
+  run+=(Math.min(me.box?.25:1,Math.abs(vs)/2.5)-run)*ease(8);sl+=(me.slip-sl)*ease(9);phase+=DT*(3+run*10);
+  cr+=(me.crouch*.25-cr)*ease(10);tw+=(me.twist-tw)*ease(16);lk+=(me.look-lk)*ease(8);
+  const bob=Math.abs(Math.sin(phase))*.11*run+Math.sin(NOW*5)*.03-cr,lean=me.box?sl:Math.max(-.3,Math.min(.3,vs*.055))*(Math.cos(g.rotation.y)<0?1:-1);
+  torso.position.set(-lean*(kit?.22:.3),(kit?1.32:1.2)+bob,cr*.3);torso.rotation.set(cr*.9,tw,lean);hips.position.set(kit?-lean*.1:0,.88+(kit?.06:0)+bob*.8,0);hips.rotation.y=tw*(kit?.12:.4);
+  head.position.set(-lean*.55,1.86+bob,cr*.55);head.rotation.set(cr*.2-me.nod,lk,-lean*.4+me.nod*.3);
+  legs.forEach(l=>{const a=phase+(l.d>0?Math.PI:0),sw=Math.sin(a)*run,foot=new THREE.Vector3(l.d*(.27+cr*.7)+sw*.28,.08+Math.max(0,Math.cos(a))*run*.3,l.d*(.08-me.stance)+sw*.12);
+   l.draw(new THREE.Vector3(l.d*.2,.85+bob*.8,0),foot,[l.d*cr,0,1]);l.shoe.position.copy(foot).z+=.07});
+  const w=speed*1.1,c=Math.cos(tw),sn=Math.sin(tw);
+  arms.forEach((m,i)=>{const t=vec(hands[i]);for(let k=0;k<4;k++){const h=DT/4;m.vel.addScaledVector(t.clone().sub(m.cur),w*w*h).multiplyScalar(Math.max(0,1-1.6*w*h));m.cur.addScaledVector(m.vel,h)}
+   m.s.set(m.d*.45*c-lean*.4,1.48+bob,-m.d*.45*sn+cr*.35);m.draw(m.s,m.cur,[m.d,-.7,-.5]);m.h.position.copy(m.cur)})}};
+ return me;
 }
 // tenis
 const T=scene('#ff9d9d');
@@ -280,6 +324,14 @@ me.g.rotation.y=Math.PI;
 function mkRacket(m,col){const r=new THREE.Group();m.g.add(r);mesh(r,new THREE.TorusGeometry(.32,.045,8,24),col,0,.55,0);cyl(r,.04,.04,.35,'#222',0,.1,0);
  for(const i of [-.15,0,.15]){box(r,.012,.55,.012,'#fff',i,.55,0);box(r,.55,.012,.012,'#fff',0,.55+i,0)}return r}
 const racket=mkRacket(me,'#ffc229'),racket2=mkRacket(foe,'#6bffe0');
+const table=new THREE.Group();table.visible=false;T.add(table);
+box(table,8.4,.12,10.8,'#1565c0',0,.75,-1);
+for(const [w,d,px,pz] of [[.08,10.8,-4.16,-1],[.08,10.8,4.16,-1],[8.4,.08,0,4.36],[8.4,.08,0,-6.36],[.04,10.8,0,-1]])box(table,w,.02,d,'#fff',px,.82,pz);
+box(table,9,.05,.05,'#fff',0,1.2,-1);for(let i=-18;i<=18;i++)box(table,.02,.38,.02,'#ddd',i/4,1,-1);
+for(const px of [-3.6,3.6])for(const pz of [-5.5,3.5])box(table,.2,.75,.2,'#222',px,.37,pz);
+const paddles=[[racket,'#d62828'],[racket2,'#222']].map(([r,col])=>{const rk=[...r.children],g=new THREE.Group();r.add(g);
+ const d=cyl(g,.3,.3,.07,col,0,.42,0);d.rotation.x=Math.PI/2;cyl(g,.06,.06,.3,'#c8964b',0,.05,0);return{rk,g}});
+function setPing(on){table.visible=on;court.visible=!on;paddles.forEach(p=>{p.g.visible=on;p.rk.forEach(o=>o.visible=!on)})}
 function hold(r,m){const h=m.arms[0];r.position.copy(h.cur);r.quaternion.setFromUnitVectors(UP,h.cur.clone().sub(h.s).add(new THREE.Vector3(0,.5,0)).normalize())}
 const glow=(geo,col)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0}));T.add(m);return m};
 const sparks=Array.from({length:16},()=>({m:glow(new THREE.SphereGeometry(.09,6,6),'#fff6a0'),v:new THREE.Vector3()}));
@@ -298,8 +350,22 @@ function text(t,px,py,s,col){x.font=`900 italic ${s}px system-ui`;x.textAlign='c
 
 const A={sw:9,fsw:9,dir:-1,sing:0,cd:0,punch:9,wind:0,snap:9,side:0};
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
-function swingPath(t){const back=[-1,1.3,-.55],front=[-.75,1.25,.85],end=[.45,1.9,.45],rest=[-.8,1.15,.4];
- return t<.08?mix(rest,back,t/.08):t<.2?mix(back,front,(t-.08)/.12):t<.34?mix(front,end,(t-.2)/.14):t<.55?mix(end,rest,(t-.34)/.21):rest}
+function spline(k,u){const n=k.length-1,i=Math.min(n-1,u*n|0),f=u*n-i,p=j=>k[Math.max(0,Math.min(n,j))];
+ return p(i).map((_,c)=>{const a=p(i-1)[c],b=p(i)[c],d=p(i+1)[c],e=p(i+2)[c];return .5*(2*b+(d-a)*f+(2*a-5*b+4*d-e)*f*f+(3*b-3*d+e-a)*f*f*f)})}
+const READY=[-.6,1.25,.65],FORE=[READY,[-1.1,1.15,-.5],[-1,1.1,.5],[-.35,1.45,1.05],[.45,2,.45],[.1,1.7,.4],READY],
+ BACK=[READY,[.45,1.25,.2],[.2,1.15,.8],[-.45,1.4,1.1],[-1.1,1.9,.35],[-.9,1.5,.4],READY];
+function swingPath(t,bh){const u=Math.min(1,t/.65),e=u<.2?u*.8:u<.55?.16+(u-.2)*1.6:.72+(u-.55)*.622;return spline(bh?BACK:FORE,Math.min(1,e))}
+let score=[0,0],mood=9,winner=0;
+function act(m,who,t,bh){
+ const tw=t<.65?spline([[0],[bh?.8:-.8],[bh?.3:-.2],[bh?-.7:.8],[bh?-.4:.4],[0]],t/.65)[0]:0,rally=!S.sv&&!S.over;
+ m.twist=tw;m.crouch=rally?.13+(t<.25?.1:0):.02;m.look=Math.max(-.7,Math.min(.7,(tb.position.x-m.g.position.x)*.12*(who?1:-1)));m.hop=0;
+ if(S.sv&&S.sv.w===who){const v=S.sv.t;
+  if(mode==='pingpong'){m.twist=v<0?0:v<.5?-.35*v/.5:.25;m.crouch=.45;m.look=0;return pingHands(v)}m.twist=v<0?0:v<.5?-.7*v/.5:.5;m.crouch=v>0&&v<.45?.22:.04;return serveHands(v)}
+ if((mood<1.3||S.over)&&!(t<.65)){m.crouch=0;
+  if(winner===who){const j=Math.abs(Math.sin(NOW*8));m.hop=j*.3;return[[-.65,2.35+j*.35,.3],[.65,2.35+j*.35,.3]]}
+  m.crouch=.16;m.look=Math.sin(NOW*6)*.35;return[[-.45,.8,.2],[.45,.8,.2]]}
+ return[swingPath(t,bh),t<.65?[.85,1.35-tw*.2,.35-tw*.4]:[.45,1.25+Math.sin(NOW*5)*.05,.65]];
+}
 function fall(m,down){m.g.rotation.x+=((down?-1.45:0)-m.g.rotation.x)*ease(down?5:12)}
 function view(sc,i,pos,look){
  const side=W>=H,w=side?W/2:W,h=side?H:H/2,vx=side?i*w:0,vy=side?0:(1-i)*h;
@@ -308,28 +374,39 @@ function view(sc,i,pos,look){
  text('P'+(i+1),vx+w/2,H-vy-18,24,i?'#ff6b81':'#6bb6ff');
 }
 let sw2=0;
+// kuda-kuda petinju: memantul, putar pinggul saat memukul, kepala terdorong saat kena
+function boxPose(m,d,kind,u,guard,hurt,ph){const o=u<1?Math.sin(u*Math.PI):0,load=u<.25?Math.sin(u/.25*Math.PI):0;
+ m.box=true;m.stance=.16;m.twist=Math.sin(NOW*3+ph)*.1-d*o*(kind===2?1:.75)+d*load*.45;
+ m.crouch=.14+Math.abs(Math.sin(NOW*6+ph))*.07+(guard?.1:0)+(kind===3&&u<.5?Math.sin(u*2*Math.PI)*.2:0);
+ m.nod=Math.max(0,hurt)*2.2;m.look=Math.sin(NOW*2+ph)*.08}
 function drawBoxDuo(){
  [[hero,inp,S.cd,1.1,S.hit,S.hp<=S.ehp,1],[enemy,p2,p2.cd,-.4,S.ehit,S.ehp<=S.hp,-1]].forEach(([m,p,cd,z,hurt,lose,f])=>{
   const t=.45-cd,jab=cd>0&&t<.25?Math.sin(t/.25*Math.PI):0,q=d=>p.guard?[d*.18,1.95,.5]:[d*.5,1.6,.45];
-  m.g.position.x+=(f*p.lean*1.4-m.g.position.x)*ease(12);m.g.position.z=z+f*(Math.max(0,hurt)-jab*.25);
+  m.g.position.x+=(f*p.lean*1.15-m.g.position.x)*ease(8);m.g.position.z=z+f*(Math.max(0,hurt)-jab*.25);
   m.g.rotation.y=f>0?Math.PI:0;m.g.rotation.z=0;
-  m.anim([q(-1),cd>0?punchPos(q(1),1,p.kind,t/.3):q(1)],35);
+  const u=cd>0?t/.3:9,d=(p.kind||0)%2?1:-1;boxPose(m,d,p.kind,u,p.guard,hurt,f);m.slip=p.lean*.28;
+  m.anim([-1,1].map(h=>h===d&&u<1?punchPos(q(h),h,p.kind,u):q(h)),30);
   if(S.over)fall(m,lose);else m.g.rotation.x=-Math.max(0,hurt)*.7});
  view(B,0,[hero.g.position.x*.5,3.3,5.2],[0,1.3,-.5]);view(B,1,[enemy.g.position.x*.5,3.3,-4.5],[0,1.3,1.2]);
 }
+// servis pingpong: lempar rendah, tarik bet pendek, lalu sentil
+function pingHands(t){if(t<0)return[[-.55,1.2,.6],[.12,1.2,.75]];
+ return[t<.5?mix([-.55,1.2,.6],[-.85,1.38,.2],t/.5):mix([-.85,1.38,.2],[-.05,1.22,.92],Math.min(1,(t-.5)/.2)),
+  t<.3?mix([.12,1.2,.75],[.12,1.55,.75],t/.3):mix([.12,1.55,.75],[.65,1.25,.45],Math.min(1,(t-.3)/.3))]}
 function serveHands(t){return[t<0?[-.8,1.15,.4]:t<.5?mix([-.8,1.15,.4],[-.9,1.9,-.7],t/.5):mix([-.9,1.9,-.7],[-.45,2.75,.45],(t-.5)/.2),
  t<0?[.35,1.2,.65]:t<.4?[.45,2.55,.45]:[.7,1.4,.4]]}
 function tennisExtra(){
- const v=S.sv;me.g.position.y=foe.g.position.y=0;
- if(v){const m=v.w?foe:me,t=v.t;m.g.position.y=t>.45?Math.sin(Math.min(1,(t-.45)/.35)*Math.PI)*.35:0;
+ const v=S.sv;me.g.position.y=me.hop||0;foe.g.position.y=foe.hop||0;
+ if(v){const m=v.w?foe:me,t=v.t;m.g.position.y=mode!=='pingpong'&&t>.45?Math.sin(Math.min(1,(t-.45)/.35)*Math.PI)*.35:0;
   tb.position.set(m.g.position.x+(v.w?.35:-.35),t<0?1.35:1.35+Math.sin(Math.min(1,t/.7)*Math.PI*.65)*2.1,v.w?-7.55:5.55);drop=2.2;
+  if(mode==='pingpong'){drop=0;tb.position.set(m.g.position.x+(v.w?.12:-.12),t<0?1.25:1.25+Math.sin(Math.min(1,t/.7)*Math.PI)*.6,v.w?-7.5:5.45)}
   if(t<0&&(!v.w||duo)&&S.wait<=0){const h=H*.35,bx=duo?W/2-13:W-46,y=H*.3,m=v.m||0;x.fillStyle='#000a';x.fillRect(bx-4,y-4,34,h+8);x.fillStyle=m>.75?'#ff4d4d':m>.35?'#ffc229':'#4dd2ff';x.fillRect(bx,y+h*(1-m),26,h*m)}
   if(t<0&&(!v.w||duo)&&S.wait<=0)text(duo?`P${v.w+1}: ayunkan untuk SERVIS`:'Ayunkan tangan untuk SERVIS',W/2,H*.2,Math.min(30,W/16),'#ffc229')}
  else{drop=Math.max(0,drop-DT*5);tb.position.y+=drop}
  if(S.fx!==fxN){fxN=S.fx;if(fxN){fxT=0;ring.position.copy(tb.position);sparks.forEach(p=>{p.m.position.copy(tb.position);p.v.set(Math.random()-.5,Math.random()-.3,Math.random()-.5).multiplyScalar(9)})}}
  fxT+=DT;const o=Math.max(0,1-fxT/.4);
  sparks.forEach(p=>{p.v.y-=DT*12;p.m.position.addScaledVector(p.v,DT);p.m.material.opacity=o});
- ring.scale.setScalar(1+fxT*7);ring.material.opacity=o;tb.scale.setScalar(1+o*.8);
+ ring.scale.setScalar(1+fxT*7);ring.material.opacity=o;const ping=mode==='pingpong',bc=ping?'#ff7a00':'#e8ff3a';tb.material.color.set(bc);tb.material.emissive.set(ping?'#8a3b00':'#000');trail.forEach(o=>o.material.color.set(bc));if(ping&&!v)tb.position.y+=.45;tb.scale.setScalar((ping?.7:1)*(1+o*.8));
  for(let i=trail.length-1;i>=0;i--){trail[i].position.copy(i?trail[i-1].position:tb.position);trail[i].material.opacity=v?0:.5*(1-i/8)}
 }
 function drawTennis(){
@@ -337,25 +414,33 @@ function drawTennis(){
  if(inp.swing>A.sing&&A.sw>.4)A.sw=0;A.sing=inp.swing;A.sw+=DT;
  if(A.dir>0&&S.dir<0&&!S.sv)A.fsw=.1;A.dir=S.dir;A.fsw+=DT;
  const px=me.g.position.x+(inp.px*5-me.g.position.x)*ease(9);
- me.g.position.set(px,0,6.25);me.g.rotation.y=Math.PI+(A.sw<.55?Math.sin(A.sw/.55*Math.PI*2)*-.7:0);
- me.anim(S.sv&&!S.sv.w?serveHands(S.sv.t):[swingPath(A.sw),[.7,1.3,.4]],30);
- hold(racket,me);
+ if(S.me!==score[0]||S.cpu!==score[1]){if(S.me+S.cpu){winner=S.me>score[0]?0:1;mood=0}score=[S.me,S.cpu]}mood+=DT;
+ if(A.sw===0)A.bh=S.bx<inp.px-.08;
+ me.g.position.set(px,0,6.25);me.g.rotation.y=Math.PI;
+ me.anim(act(me,0,A.sw,A.bh),26);hold(racket,me);
  const target=duo?-p2.px*5:(S.dir>0?S.to:S.bx)*5;
- foe.g.position.set(foe.g.position.x+(target-foe.g.position.x)*ease(duo?9:5),0,-8.25);
- foe.g.rotation.y=A.fsw<.55?Math.sin(A.fsw/.55*Math.PI*2)*.7:0;
- foe.anim(S.sv&&S.sv.w?serveHands(S.sv.t):[swingPath(A.fsw),[.7,1.3,.4]],30);
- fall(me,S.over&&S.cpu>S.me);fall(foe,S.over&&S.me>S.cpu);
+ foe.g.position.set(foe.g.position.x+(target-foe.g.position.x)*ease(duo?9:5),0,-8.25);foe.g.rotation.y=0;
+ if(A.fsw<=.1+DT*1.5)A.fbh=S.bx*5>foe.g.position.x+.25;
+ foe.anim(act(foe,1,A.fsw,A.fbh),26);
  tb.position.set(S.bx*5,.5+Math.abs(Math.sin(S.z*Math.PI*1.5))*1.8,5.9-S.z*13.8);tb.rotation.x+=DT*12;
  hold(racket2,foe);tennisExtra();
  if(duo){view(T,0,[inp.px*1.5,4.3,11.8],[0,.6,-1]);view(T,1,[-p2.px*1.5,4.3,-13.8],[0,.6,-1]);text(`P1 ${S.me} - ${S.cpu} P2`,W/2,44,30);return}
  V.position.x+=(inp.px*1.5-V.position.x)*ease(5);V.position.y=4.3;V.position.z=11.8;V.lookAt(0,.6,-1);R.render(T,V);
  text(`KAMU ${S.me} - ${S.cpu} CPU`,W/2,50,30);
 }
+// bonyok (darah < 55) dan mimisan (darah < 30)
+const hurtParts=[enemy,hero].map(m=>{const part=(w,h,col,px,py)=>{const o=box(m.head,w,h,.03,col,px,py,.268);o.visible=false;return o};
+ const bruise=[part(.17,.17,'#6b2d8f',-.13,.04),part(.13,.1,'#8e44ad',.17,-.11),part(.1,.07,'#6b2d8f',.12,.17)];
+ bruise[0].position.z=.25;
+ return{bruise,blood:[part(.05,.12,'#c4161c',-.035,-.1),part(.04,.08,'#c4161c',.045,-.08),part(.05,.05,'#c4161c',-.035,-.2)]}});
+function marks(){[S.ehp,S.hp].forEach((hp,i)=>{const p=hurtParts[i];p.bruise.forEach((o,j)=>o.visible=hp<(j?40:55));
+ p.blood.forEach(o=>o.visible=hp<30);p.blood[2].position.y=-.18-(NOW%1)*.09})}
 function drawBox(){
+ marks();
  if(duo){drawBoxDuo()}else{
  if(S.cd>A.cd+.1){A.punch=0;A.side^=1}A.cd=S.cd;A.punch+=DT;
  if(A.wind>0&&S.wind<=0)A.snap=0;if(S.wind>0)A.foeSide=S.side;A.wind=S.wind;A.snap+=DT;
- const w=S.wind>0?1-S.wind/.85:0,jab=A.punch<.25?Math.sin(A.punch/.25*Math.PI):0,flinch=Math.max(0,S.ehit)*4;
+ const w=S.wind>0?1-S.wind/WIND[lv()]:0,jab=A.punch<.25?Math.sin(A.punch/.25*Math.PI):0,flinch=Math.max(0,S.ehit)*4;
  const guardE=d=>[d*.3,1.72+Math.sin(NOW*5+d)*.05,.55];
  const eh=d=>{const mine=A.foeSide===d||A.foeSide===0&&d===1,side=A.foeSide||0;
   if(S.wind>0&&mine)return[d*(.6+(side?w*.55:0)),1.7,.3-w*.8];
@@ -363,12 +448,16 @@ function drawBox(){
   return guardE(d)};
  enemy.g.position.set(Math.sin(NOW*1.7)*.15,0,-.7-flinch*.25+(A.snap<.22?.45:0));
  enemy.g.rotation.y=S.wind>0?(A.foeSide||1)*w*.4:0;
- enemy.anim([eh(-1),eh(1)],A.snap<.22?40:14);
- hero.g.position.x+=(inp.lean*1.4-hero.g.position.x)*ease(12);hero.g.position.z=1.3-jab*.35+Math.max(0,S.hit);
- hero.g.position.y=0;hero.g.rotation.z+=(-inp.lean*.25-hero.g.rotation.z)*ease(10);
+ const ed=A.foeSide||1,sn=A.snap<.3?Math.sin(A.snap/.3*Math.PI):0;
+ boxPose(enemy,ed,A.foeSide?2:1,9,false,S.ehit,2);enemy.twist+=ed*w*.8-ed*sn*.9;enemy.crouch+=w*.1;
+ enemy.g.position.x=Math.sin(NOW*1.7)*.28;enemy.g.position.z+=sn*.2-w*.12;
+ enemy.anim([eh(-1),eh(1)],A.snap<.22?36:18);
+ hero.g.position.x+=(inp.lean*1.15-hero.g.position.x)*ease(8);hero.g.position.z=1.3-jab*.35+Math.max(0,S.hit);
+ hero.g.position.y=0;hero.g.rotation.z=0;hero.slip=inp.lean*.28;
  const q=d=>inp.guard?[d*.18,1.95,.5]:[d*.5,1.6+Math.sin(NOW*5+d*2)*.05,.45];
  const hit=d=>(d>0)===!!A.side?punchPos(q(d),d,S.combo||0,A.punch/.3):q(d);
- hero.anim([hit(-1),hit(1)],35);
+ const k=S.combo||0;boxPose(hero,A.side?1:-1,k,A.punch/.3,inp.guard,S.hit,0);
+ hero.anim([hit(-1),hit(1)],30);
  if(S.over){fall(enemy,S.ehp<S.hp);fall(hero,S.hp<=S.ehp)}else{enemy.g.rotation.x=-flinch*.22;hero.g.rotation.x=-Math.max(0,S.hit)*.7}
  const shake=Math.max(0,S.hit,S.ehit*.5)*Math.sin(NOW*70)*.4;
  V.position.set(inp.lean*.8+shake,3.3,5.2);V.lookAt(0,1.3,-.5);R.render(B,V);}
@@ -382,14 +471,15 @@ function drawBox(){
 function loop(t){
  const dt=Math.min(.05,(t-last)/1000);last=t;DT=Math.max(.001,dt);NOW=t/1000;
  if(mode){
-  if(duo)pads();track(t);x.clearRect(0,0,W,H);
+  controls();if(duo)pads();track(t);x.clearRect(0,0,W,H);
   const scanning=useCam&&mode==='tinju'&&!S.ready;cam.classList.toggle('big',scanning);
   if(scanning){S.hold=inp.seen&&S.scanOk?(S.hold||0)+dt:Math.max(0,(S.hold||0)-dt*2);if(S.hold>=1.5){S.ready=true;inp.punch=0;say('FIGHT!','point')}}
-  else if(!S.over&&(!useCam||inp.seen))mode==='tenis'?tennis(dt):boxing(dt);
-  mode==='tenis'?drawTennis():drawBox();
+  else if(!S.over&&(!useCam||inp.seen))mode!=='tinju'?tennis(dt):boxing(dt);
+  mode!=='tinju'?drawTennis():drawBox();
   if(useCam&&!inp.seen)text('Badanmu belum kelihatan',W/2,H/2,26);
-  else if(S.tt>0)text(S.text,W/2,H*(mode==='tinju'?.27:.32),mode==='tinju'&&!S.over?Math.min(22,W/18):Math.min(44,W/10),'#ffc229');
-  if(S.over)text('Tekan Menu untuk main lagi',W/2,H*.4,20);
+  else if(S.tt>0)text(S.text,W/2,H*(mode==='tinju'?.27:.32),S.over?Math.min(44,W/10):Math.min(22,W/18),'#ffc229');
+  $('again').style.display=S.over?'block':'none';$('dim').style.opacity=S.over?1:0;
+  if(S.over){S.overT=(S.overT||0)+dt;if(duo&&S.overT>1.5&&(inp.swing>0||p2.swing>0))again()}
   for(const k of ['swing','punch']){inp[k]-=dt;p2[k]-=dt}
   for(const k of ['tt','hit','ehit'])S[k]-=dt;
  }
